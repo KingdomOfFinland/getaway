@@ -199,79 +199,69 @@ export function createWorld(scene) {
   const blockOf = value => Math.floor(value / ROAD_SPACING);
   const placedBuildings = [];
 
-  for (let x = -HALF_W + 90; x < HALF_W - 70; x += 95) {
-    for (let z = -HALF_D + 90; z < HALF_D - 70; z += 95) {
-      // District zoning: each part of Greyford gets its own building scale,
-      // density and architectural character.
-      const district = getDistrict(x, z);
+  // Lot-based city: every block is cut into a grid of lots, and each lot gets at
+  // most one building that fits inside it. That keeps buildings off the roads and
+  // off each other by construction, and fills the blocks evenly instead of
+  // leaving random empty fields.
+  const SETBACK = 8; // sidewalk gap between the road edge and the lots
+  const LOT_AREA = ROAD_SPACING - ROAD_WIDTH - SETBACK * 2;
+  const LOT_SIZE = { downtown: 80, ironworks: 110, bayview: 85, airport: 130,
+                     willow: 75, eastwood: 80, ridgeway: 75, suburbs: 85 };
+  const SKIP_CHANCE = { downtown: 0.02, ironworks: 0.04, bayview: 0.06, willow: 0.15,
+                        eastwood: 0.05, airport: 0.4, ridgeway: 0.12, suburbs: 0.07 };
+  const PALETTES = {
+    downtown: [0, 1, 5, 6], ironworks: [1, 3, 7], bayview: [0, 2, 4, 6],
+    airport: [1, 3, 6], willow: [0, 2, 6], ridgeway: [0, 2, 4], eastwood: [0, 1, 2, 3, 4, 6],
+    suburbs: [0, 1, 2, 3, 4, 6]
+  };
+  const blocksX = Math.ceil(HALF_W / ROAD_SPACING);
+  const blocksZ = Math.ceil(HALF_D / ROAD_SPACING);
 
-      const skipChance = district === "downtown" ? 0.035 :
-                         district === "ironworks" ? 0.055 :
-                         district === "bayview" ? 0.11 :
-                         district === "willow" ? 0.24 :
-                         district === "eastwood" ? 0.09 :
-                         district === "airport" ? 0.42 :
-                         district === "ridgeway" ? 0.2 : 0.14;
-      if (rand() < skipChance) continue;
+  for (let bx = -blocksX; bx < blocksX; bx++) {
+    for (let bz = -blocksZ; bz < blocksZ; bz++) {
+      if (isParkBlock(bx, bz)) continue;
+      const blockX = (bx + 0.5) * ROAD_SPACING;
+      const blockZ = (bz + 0.5) * ROAD_SPACING;
+      const blockDistrict = getDistrict(blockX, blockZ);
+      const lots = Math.max(1, Math.round(LOT_AREA / LOT_SIZE[blockDistrict]));
+      const lotSize = LOT_AREA / lots;
 
-      let w, d, h;
-      if (district === "downtown") {
-        w = 38 + rand() * 42; d = 38 + rand() * 42; h = 28 + rand() * 105;
-      } else if (district === "ironworks") {
-        w = 48 + rand() * 58; d = 48 + rand() * 62; h = 10 + rand() * 27;
-      } else if (district === "bayview") {
-        w = 32 + rand() * 40; d = 34 + rand() * 42; h = 10 + rand() * 48;
-      } else if (district === "airport") {
-        w = 65 + rand() * 100; d = 55 + rand() * 100; h = 8 + rand() * 20;
-      } else if (district === "willow" || district === "ridgeway") {
-        w = 25 + rand() * 24; d = 28 + rand() * 26; h = 6 + rand() * 13;
-      } else {
-        w = 30 + rand() * 38; d = 32 + rand() * 40; h = 9 + rand() * 34;
+      for (let i = 0; i < lots; i++) {
+        for (let j = 0; j < lots; j++) {
+          const lotX = blockX - LOT_AREA / 2 + (i + 0.5) * lotSize;
+          const lotZ = blockZ - LOT_AREA / 2 + (j + 0.5) * lotSize;
+          const district = getDistrict(lotX, lotZ);
+          if (rand() < SKIP_CHANCE[district]) continue;
+
+          // Footprint is always smaller than the lot, with a gap on every side.
+          const w = lotSize * (0.62 + rand() * 0.28);
+          const d = lotSize * (0.62 + rand() * 0.28);
+          const buildingX = lotX + (rand() - 0.5) * (lotSize - w) * 0.8;
+          const buildingZ = lotZ + (rand() - 0.5) * (lotSize - d) * 0.8;
+          // Keep everything on the map.
+          if (Math.abs(buildingX) + w / 2 > HALF_W - 20 ||
+              Math.abs(buildingZ) + d / 2 > HALF_D - 20) continue;
+
+          let h;
+          if (district === "downtown") h = 28 + rand() * 105;
+          else if (district === "ironworks") h = 10 + rand() * 27;
+          else if (district === "bayview") h = 10 + rand() * 48;
+          else if (district === "airport") h = 8 + rand() * 20;
+          else if (district === "willow" || district === "ridgeway") h = 6 + rand() * 13;
+          else h = 9 + rand() * 34;
+
+          const palette = PALETTES[district];
+          const batch = palette[Math.floor(rand() * palette.length)];
+          const index = counts[batch]++;
+          if (index >= buildingBatches[batch].count) continue;
+          placedBuildings.push({ x: buildingX, z: buildingZ, hw: w / 2, hd: d / 2 });
+          dummy.position.set(buildingX, h / 2, buildingZ);
+          dummy.rotation.set(0, rand() < 0.5 ? 0 : Math.PI, 0);
+          dummy.scale.set(w, h, d);
+          dummy.updateMatrix();
+          buildingBatches[batch].setMatrixAt(index, dummy.matrix);
+        }
       }
-
-      // Test the actual randomized building footprint against the road grid.
-      // The old centre-only check missed large warehouses and airport buildings.
-      const buildingX = x + (rand() - 0.5) * 22;
-      const buildingZ = z + (rand() - 0.5) * 22;
-      const buildingRotation = Math.floor(rand() * 4) * Math.PI / 2;
-
-      // Reject any footprint that touches a road, including its safety shoulder.
-      // Measure from the nearest road centreline rather than relying on modulo,
-      // and account for the building's actual 90-degree rotation.
-      const rotated = Math.round(buildingRotation / (Math.PI / 2)) % 2 !== 0;
-      const halfWidth = (rotated ? d : w) / 2;
-      const halfDepth = (rotated ? w : d) / 2;
-      const roadMargin = ROAD_WIDTH / 2 + 14;
-      if (distanceToRoad(buildingX) <= halfWidth + roadMargin ||
-          distanceToRoad(buildingZ) <= halfDepth + roadMargin) continue;
-
-      // Parks stay free of buildings.
-      if (isParkBlock(blockOf(buildingX), blockOf(buildingZ))) continue;
-
-      // Reject footprints that overlap an already placed building (4 m gap).
-      const gap = 4;
-      let overlaps = false;
-      for (const b of placedBuildings) {
-        if (Math.abs(buildingX - b.x) < halfWidth + b.hw + gap &&
-            Math.abs(buildingZ - b.z) < halfDepth + b.hd + gap) { overlaps = true; break; }
-      }
-      if (overlaps) continue;
-
-      const palette = district === "downtown" ? [0, 1, 5, 6] :
-                      district === "ironworks" ? [1, 3, 7] :
-                      district === "bayview" ? [0, 2, 4, 6] :
-                      district === "airport" ? [1, 3, 6] :
-                      district === "willow" ? [0, 2, 6] :
-                      district === "ridgeway" ? [0, 2, 4] : [0, 1, 2, 3, 4, 6];
-      const batch = palette[Math.floor(rand() * palette.length)];
-      const index = counts[batch]++;
-      if (index >= buildingBatches[batch].count) continue;
-      placedBuildings.push({ x: buildingX, z: buildingZ, hw: halfWidth, hd: halfDepth });
-      dummy.position.set(buildingX, h / 2, buildingZ);
-      dummy.rotation.set(0, buildingRotation, 0);
-      dummy.scale.set(w, h, d);
-      dummy.updateMatrix();
-      buildingBatches[batch].setMatrixAt(index, dummy.matrix);
     }
   }
   buildingBatches.forEach((batch, i) => {
@@ -375,7 +365,7 @@ export function createWorld(scene) {
     }
   }
   const palmTrunks = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.35, 0.55, 13, 6),
+    new THREE.CylinderGeometry(0.3, 0.5, 15, 6),
     new THREE.MeshStandardMaterial({ color: 0x8a7258 }), Math.max(1, palmSpots.length)
   );
   const palmCrowns = new THREE.InstancedMesh(
@@ -386,11 +376,11 @@ export function createWorld(scene) {
     const scale = 0.85 + rand() * 0.45;
     dummy.rotation.set(0, rand() * Math.PI * 2, 0);
     dummy.scale.set(scale, scale, scale);
-    dummy.position.set(px, 6.5 * scale, pz);
+    dummy.position.set(px, 7.5 * scale, pz);
     dummy.updateMatrix();
     palmTrunks.setMatrixAt(i, dummy.matrix);
-    dummy.scale.set(scale * 1.7, scale * 0.55, scale * 1.7);
-    dummy.position.set(px, 13.2 * scale, pz);
+    dummy.scale.set(scale * 1.25, scale * 0.75, scale * 1.25);
+    dummy.position.set(px, 15.3 * scale, pz);
     dummy.updateMatrix();
     palmCrowns.setMatrixAt(i, dummy.matrix);
   });
