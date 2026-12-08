@@ -69,10 +69,92 @@ export function createWorld(scene) {
 
   // Instanced buildings keep the much larger city reasonably lightweight.
   const buildingGeometry = new THREE.BoxGeometry(1, 1, 1);
-  const buildingMaterials = [
-    0x9b8e7c, 0x777f82, 0xb5a58b, 0x65777b, 0x9a7770,
-    0x52616b, 0xc0b7a5, 0x806f60
-  ].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
+
+  // Small procedural facade textures: each material gets its own window rhythm,
+  // trim and wall finish. The roof uses a separate plain material.
+  function makeFacadeTexture(wall, windowColor, trimColor, style) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 128;
+    canvas.height = 256;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, 128, 256);
+
+    if (style === "warehouse") {
+      ctx.fillStyle = trimColor;
+      ctx.fillRect(0, 0, 128, 12);
+      ctx.fillRect(0, 238, 128, 18);
+      for (let y = 35; y < 225; y += 62) {
+        ctx.fillStyle = windowColor;
+        ctx.fillRect(12, y, 104, 22);
+        ctx.strokeStyle = trimColor;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(12, y, 104, 22);
+      }
+      ctx.fillStyle = "#55595a";
+      ctx.fillRect(20, 178, 88, 58);
+      ctx.strokeStyle = trimColor;
+      ctx.lineWidth = 3;
+      for (let x = 30; x < 108; x += 16) {
+        ctx.beginPath(); ctx.moveTo(x, 180); ctx.lineTo(x, 234); ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = trimColor;
+      ctx.fillRect(0, 0, 128, 8);
+      ctx.fillRect(0, 248, 128, 8);
+      const cols = style === "downtown" ? 4 : 3;
+      const rows = style === "downtown" ? 8 : 5;
+      const gapX = style === "downtown" ? 7 : 12;
+      const gapY = style === "downtown" ? 7 : 12;
+      const winW = (128 - 20 - gapX * (cols - 1)) / cols;
+      const winH = style === "downtown" ? 20 : 25;
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          const x = 10 + col * (winW + gapX);
+          const y = 17 + row * (winH + gapY);
+          ctx.fillStyle = windowColor;
+          ctx.fillRect(x, y, winW, winH);
+          ctx.strokeStyle = trimColor;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x, y, winW, winH);
+          if (style === "downtown") {
+            ctx.fillStyle = "rgba(255,255,255,0.22)";
+            ctx.fillRect(x + 2, y + 2, Math.max(2, winW * 0.18), winH - 4);
+          }
+        }
+      }
+      if (style === "suburban") {
+        ctx.fillStyle = "#57483d";
+        ctx.fillRect(48, 218, 32, 38);
+      }
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = 4;
+    return texture;
+  }
+
+  const facadeSpecs = [
+    ["#a99a85", "#344c5c", "#6f665b", "suburban"],
+    ["#7d8587", "#263e50", "#4d585d", "downtown"],
+    ["#c2b49a", "#425968", "#887a65", "suburban"],
+    ["#687b80", "#253d49", "#465b60", "downtown"],
+    ["#a47d72", "#354b58", "#71554e", "suburban"],
+    ["#586a75", "#263c4b", "#43535d", "downtown"],
+    ["#d0c4ae", "#526d7c", "#95866f", "suburban"],
+    ["#887765", "#555e61", "#5c5146", "warehouse"]
+  ];
+  const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x55585a, roughness: 1 });
+  const buildingMaterials = facadeSpecs.map(([wall, glass, trim, style]) => {
+    const facade = new THREE.MeshStandardMaterial({
+      map: makeFacadeTexture(wall, glass, trim, style),
+      roughness: 0.88,
+      metalness: 0.04
+    });
+    return [facade, facade, roofMaterial, roofMaterial, facade, facade];
+  });
   const buildingBatches = buildingMaterials.map(material => {
     const mesh = new THREE.InstancedMesh(buildingGeometry, material, 3000);
     mesh.castShadow = true;
