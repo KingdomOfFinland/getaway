@@ -1,19 +1,32 @@
 import * as THREE from "three";
 
 export function createWorld(scene) {
+  // World scale: one Three.js unit represents roughly one metre.
+  // The playable land area is 8 km by 6 km (48 km²).
+  const MAP_WIDTH = 8000;
+  const MAP_DEPTH = 6000;
+  const HALF_W = MAP_WIDTH / 2;
+  const HALF_D = MAP_DEPTH / 2;
+  const ROAD_SPACING = 400;
+  const ROAD_WIDTH = 18;
+
   scene.background = new THREE.Color(0x9db5c2);
-  scene.fog = new THREE.Fog(0x9db5c2, 180, 760);
+  scene.fog = new THREE.Fog(0x9db5c2, 1700, 5200);
 
   const hemi = new THREE.HemisphereLight(0xdcecff, 0x52604c, 2.0);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffedcf, 2.2);
-  sun.position.set(-35, 65, 25);
+  const sun = new THREE.DirectionalLight(0xffedcf, 2.0);
+  sun.position.set(-1200, 2200, 900);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -1800;
+  sun.shadow.camera.right = 1800;
+  sun.shadow.camera.top = 1800;
+  sun.shadow.camera.bottom = -1800;
   scene.add(sun);
 
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(1000, 1000),
+    new THREE.PlaneGeometry(MAP_WIDTH, MAP_DEPTH),
     new THREE.MeshStandardMaterial({ color: 0x66765c, roughness: 1 })
   );
   ground.rotation.x = -Math.PI / 2;
@@ -23,67 +36,117 @@ export function createWorld(scene) {
 
   const roadMat = new THREE.MeshStandardMaterial({ color: 0x343b40, roughness: 1 });
   const lineMat = new THREE.MeshStandardMaterial({ color: 0xd8d0ad });
-  const roadA = new THREE.Mesh(new THREE.BoxGeometry(22, 0.08, 960), roadMat);
-  const roadB = new THREE.Mesh(new THREE.BoxGeometry(960, 0.08, 22), roadMat);
-  roadA.position.y = 0;
-  roadB.position.y = 0;
-  scene.add(roadA, roadB);
+  const roads = new THREE.Group();
+  const markings = new THREE.Group();
 
-  for (let i = -470; i <= 470; i += 24) {
-    const dashA = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.035, 5), lineMat);
-    dashA.position.set(0, 0.06, i);
-    scene.add(dashA);
-    const dashB = new THREE.Mesh(new THREE.BoxGeometry(5, 0.035, 0.22), lineMat);
-    dashB.position.set(i, 0.06, 0);
-    scene.add(dashB);
-  }
-
-  const buildingMats = [0x9b8e7c, 0x777f82, 0xb5a58b, 0x65777b, 0x9a7770]
-    .map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
-  for (let x = -456; x <= 456; x += 48) {
-    for (let z = -456; z <= 456; z += 48) {
-      if (Math.abs(x) < 26 || Math.abs(z) < 26) continue;
-      const w = 9 + (Math.abs(x * 3 + z) % 5);
-      const d = 9 + (Math.abs(z * 2 - x) % 5);
-      const h = 7 + (Math.abs(x * 7 + z * 3) % 19);
-      const building = new THREE.Mesh(
-        new THREE.BoxGeometry(w, h, d),
-        buildingMats[Math.abs(x + z) % buildingMats.length]
-      );
-      building.position.set(x, h / 2, z);
-      building.castShadow = true;
-      building.receiveShadow = true;
-      scene.add(building);
+  // A connected street grid across the whole city, with a central avenue.
+  for (let x = -Math.floor(HALF_W / ROAD_SPACING) * ROAD_SPACING;
+       x <= HALF_W; x += ROAD_SPACING) {
+    const road = new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH, 0.08, MAP_DEPTH), roadMat);
+    road.position.set(x, 0, 0);
+    roads.add(road);
+    const edgeOffset = ROAD_WIDTH / 2 - 0.7;
+    for (const side of [-1, 1]) {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, MAP_DEPTH), lineMat);
+      edge.position.set(x + side * edgeOffset, 0.06, 0);
+      markings.add(edge);
     }
   }
 
-  // Keep the entire tree canopy clear of both road surfaces, not just the trunks.
-  const treeMat = new THREE.MeshStandardMaterial({ color: 0x365b3c });
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x594534 });
-  const roadHalfWidth = 11;
-  const treeClearance = 3.5;
-  const treePositions = [];
-
-  // Place trees on both sides of the north/south road.
-  for (let z = -480; z <= 480; z += 32) {
-    treePositions.push([-17, z], [17, z]);
+  for (let z = -Math.floor(HALF_D / ROAD_SPACING) * ROAD_SPACING;
+       z <= HALF_D; z += ROAD_SPACING) {
+    const road = new THREE.Mesh(new THREE.BoxGeometry(MAP_WIDTH, 0.08, ROAD_WIDTH), roadMat);
+    road.position.set(0, 0, z);
+    roads.add(road);
+    const edgeOffset = ROAD_WIDTH / 2 - 0.7;
+    for (const side of [-1, 1]) {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(MAP_WIDTH, 0.035, 0.16), lineMat);
+      edge.position.set(0, 0.06, z + side * edgeOffset);
+      markings.add(edge);
+    }
   }
-  // And on both sides of the east/west road.
-  for (let x = -480; x <= 480; x += 32) {
-    treePositions.push([x, -17], [x, 17]);
-  }
+  scene.add(roads, markings);
 
-  for (const [x, z] of treePositions) {
-    // A tree is rejected if its canopy could overlap either road, including the junction.
-    if (Math.abs(x) <= roadHalfWidth + treeClearance ||
-        Math.abs(z) <= roadHalfWidth + treeClearance) continue;
+  // Instanced buildings keep the much larger city reasonably lightweight.
+  const buildingGeometry = new THREE.BoxGeometry(1, 1, 1);
+  const buildingMaterials = [0x9b8e7c, 0x777f82, 0xb5a58b, 0x65777b, 0x9a7770]
+    .map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
+  const buildingBatches = buildingMaterials.map(material => {
+    const mesh = new THREE.InstancedMesh(buildingGeometry, material, 1800);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    return mesh;
+  });
+  const counts = buildingBatches.map(() => 0);
+  const dummy = new THREE.Object3D();
+  let seed = 73421;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
 
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 2, 7), trunkMat);
-    trunk.position.set(x, 1, z);
-    trunk.castShadow = true;
-    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 1), treeMat);
-    crown.position.set(x, 3, z);
-    crown.castShadow = true;
-    scene.add(trunk, crown);
+  for (let x = -HALF_W + 90; x < HALF_W - 70; x += 95) {
+    for (let z = -HALF_D + 90; z < HALF_D - 70; z += 95) {
+      // Leave space around every street, including the junctions.
+      const roadX = Math.abs((x + HALF_W) % ROAD_SPACING);
+      const roadZ = Math.abs((z + HALF_D) % ROAD_SPACING);
+      if (Math.min(roadX, ROAD_SPACING - roadX) < 34 ||
+          Math.min(roadZ, ROAD_SPACING - roadZ) < 34) continue;
+      if (rand() < 0.13) continue; // small yards, lots and pocket parks
+
+      const w = 34 + rand() * 38;
+      const d = 34 + rand() * 38;
+      const h = 8 + rand() * 46;
+      const batch = Math.floor(rand() * buildingBatches.length);
+      const index = counts[batch]++;
+      if (index >= buildingBatches[batch].count) continue;
+      dummy.position.set(x + (rand() - 0.5) * 22, h / 2, z + (rand() - 0.5) * 22);
+      dummy.rotation.set(0, Math.floor(rand() * 4) * Math.PI / 2, 0);
+      dummy.scale.set(w, h, d);
+      dummy.updateMatrix();
+      buildingBatches[batch].setMatrixAt(index, dummy.matrix);
+    }
   }
+  buildingBatches.forEach((batch, i) => {
+    batch.count = counts[i];
+    batch.instanceMatrix.needsUpdate = true;
+    batch.computeBoundingSphere();
+  });
+
+  // Green spaces and roadside trees, kept clear of the street grid.
+  const trunkGeometry = new THREE.CylinderGeometry(0.7, 0.9, 6, 7);
+  const crownGeometry = new THREE.IcosahedronGeometry(4.5, 1);
+  const trunks = new THREE.InstancedMesh(
+    trunkGeometry, new THREE.MeshStandardMaterial({ color: 0x594534 }), 1800
+  );
+  const crowns = new THREE.InstancedMesh(
+    crownGeometry, new THREE.MeshStandardMaterial({ color: 0x365b3c }), 1800
+  );
+  let treeCount = 0;
+  for (let x = -HALF_W + 55; x < HALF_W - 55; x += 110) {
+    for (let z = -HALF_D + 55; z < HALF_D - 55; z += 110) {
+      const dx = Math.min(Math.abs((x + HALF_W) % ROAD_SPACING),
+                           ROAD_SPACING - Math.abs((x + HALF_W) % ROAD_SPACING));
+      const dz = Math.min(Math.abs((z + HALF_D) % ROAD_SPACING),
+                           ROAD_SPACING - Math.abs((z + HALF_D) % ROAD_SPACING));
+      if (dx < 30 || dz < 30 || rand() > 0.23 || treeCount >= 1800) continue;
+      dummy.position.set(x + (rand() - 0.5) * 24, 3, z + (rand() - 0.5) * 24);
+      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      dummy.scale.setScalar(0.75 + rand() * 0.6);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(treeCount, dummy.matrix);
+      dummy.position.y = 8;
+      dummy.updateMatrix();
+      crowns.setMatrixAt(treeCount, dummy.matrix);
+      treeCount++;
+    }
+  }
+  trunks.count = treeCount;
+  crowns.count = treeCount;
+  trunks.castShadow = true;
+  crowns.castShadow = true;
+  trunks.instanceMatrix.needsUpdate = true;
+  crowns.instanceMatrix.needsUpdate = true;
+  scene.add(trunks, crowns);
 }
