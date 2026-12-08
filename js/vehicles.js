@@ -99,8 +99,11 @@ export function createCar(color = 0x416b91) {
           new THREE.TorusGeometry(0.48, 0.055, 8, 24, Math.PI),
           trim
         );
-        arch.rotation.set(Math.PI / 2, 0, side * Math.PI / 2);
-        arch.position.set(x + side * 0.98, 0.46, z);
+        // The wheel axle runs along X, so the arch must sit in the YZ
+        // plane. Rotate the semicircle around Y and place it just outside
+        // each tyre sidewall instead of extending it sideways from the car.
+        arch.rotation.set(0, Math.PI / 2, 0);
+        arch.position.set(x + side * 0.145, 0.46, z);
         car.add(arch);
       }
     }
