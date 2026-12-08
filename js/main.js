@@ -14,7 +14,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 createWorld(scene);
-const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 400);
+const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 1400);
 const player = createPlayer(scene);
 const police = createPolice(scene, player);
 const career = loadCareer();
