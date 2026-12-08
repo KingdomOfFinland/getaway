@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { createWorld } from "./world.js";
-import { createPlayer } from "./player.js";
+import { createPlayer } from "./player.js?v=world-48km2-2";
 import { createPolice } from "./police.js";
 import { loadCareer, saveCareer } from "./economy.js";
 import { firstMission } from "./missions.js";
