@@ -69,10 +69,12 @@ export function createWorld(scene) {
 
   // Instanced buildings keep the much larger city reasonably lightweight.
   const buildingGeometry = new THREE.BoxGeometry(1, 1, 1);
-  const buildingMaterials = [0x9b8e7c, 0x777f82, 0xb5a58b, 0x65777b, 0x9a7770]
-    .map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
+  const buildingMaterials = [
+    0x9b8e7c, 0x777f82, 0xb5a58b, 0x65777b, 0x9a7770,
+    0x52616b, 0xc0b7a5, 0x806f60
+  ].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
   const buildingBatches = buildingMaterials.map(material => {
-    const mesh = new THREE.InstancedMesh(buildingGeometry, material, 1800);
+    const mesh = new THREE.InstancedMesh(buildingGeometry, material, 3000);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     scene.add(mesh);
@@ -93,12 +95,48 @@ export function createWorld(scene) {
       const roadZ = Math.abs((z + HALF_D) % ROAD_SPACING);
       if (Math.min(roadX, ROAD_SPACING - roadX) < 34 ||
           Math.min(roadZ, ROAD_SPACING - roadZ) < 34) continue;
-      if (rand() < 0.13) continue; // small yards, lots and pocket parks
+      // District zoning: each part of Greyford gets its own building scale,
+      // density and architectural character.
+      let district = "suburbs";
+      if (Math.abs(x) < 1050 && Math.abs(z) < 900) district = "downtown";
+      else if (x < -1450 && z > 250) district = "ironworks";
+      else if (x > 1350 && z > 250) district = "bayview";
+      else if (x < -900 && z < -900) district = "willow";
+      else if (x > 900 && z < -700) district = "eastwood";
+      else if (z > 1900 && x > -900 && x < 1700) district = "airport";
+      else if (x > 2300 && z < -900) district = "ridgeway";
 
-      const w = 34 + rand() * 38;
-      const d = 34 + rand() * 38;
-      const h = 8 + rand() * 46;
-      const batch = Math.floor(rand() * buildingBatches.length);
+      const skipChance = district === "downtown" ? 0.035 :
+                         district === "ironworks" ? 0.055 :
+                         district === "bayview" ? 0.11 :
+                         district === "willow" ? 0.24 :
+                         district === "eastwood" ? 0.09 :
+                         district === "airport" ? 0.42 :
+                         district === "ridgeway" ? 0.2 : 0.14;
+      if (rand() < skipChance) continue;
+
+      let w, d, h;
+      if (district === "downtown") {
+        w = 38 + rand() * 42; d = 38 + rand() * 42; h = 28 + rand() * 105;
+      } else if (district === "ironworks") {
+        w = 48 + rand() * 58; d = 48 + rand() * 62; h = 10 + rand() * 27;
+      } else if (district === "bayview") {
+        w = 32 + rand() * 40; d = 34 + rand() * 42; h = 10 + rand() * 48;
+      } else if (district === "airport") {
+        w = 65 + rand() * 100; d = 55 + rand() * 100; h = 8 + rand() * 20;
+      } else if (district === "willow" || district === "ridgeway") {
+        w = 25 + rand() * 24; d = 28 + rand() * 26; h = 6 + rand() * 13;
+      } else {
+        w = 30 + rand() * 38; d = 32 + rand() * 40; h = 9 + rand() * 34;
+      }
+
+      const palette = district === "downtown" ? [0, 1, 5, 6] :
+                      district === "ironworks" ? [1, 3, 7] :
+                      district === "bayview" ? [0, 2, 4, 6] :
+                      district === "airport" ? [1, 3, 6] :
+                      district === "willow" ? [0, 2, 6] :
+                      district === "ridgeway" ? [0, 2, 4] : [0, 1, 2, 3, 4, 6];
+      const batch = palette[Math.floor(rand() * palette.length)];
       const index = counts[batch]++;
       if (index >= buildingBatches[batch].count) continue;
       dummy.position.set(x + (rand() - 0.5) * 22, h / 2, z + (rand() - 0.5) * 22);
