@@ -57,21 +57,33 @@ export function createWorld(scene) {
     }
   }
 
-  // Trees belong on the verge, never inside either road or the junction.
+  // Keep the entire tree canopy clear of both road surfaces, not just the trunks.
   const treeMat = new THREE.MeshStandardMaterial({ color: 0x365b3c });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x594534 });
-  for (let i = -90; i <= 90; i += 15) {
-    if (Math.abs(i) < 14) continue;
-    for (const side of [-1, 1]) {
-      const x = side * 16;
-      const z = i;
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 2, 7), trunkMat);
-      trunk.position.set(x, 1, z);
-      trunk.castShadow = true;
-      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 1), treeMat);
-      crown.position.set(x, 3, z);
-      crown.castShadow = true;
-      scene.add(trunk, crown);
-    }
+  const roadHalfWidth = 11;
+  const treeClearance = 3.5;
+  const treePositions = [];
+
+  // Place trees on both sides of the north/south road.
+  for (let z = -96; z <= 96; z += 16) {
+    treePositions.push([-17, z], [17, z]);
+  }
+  // And on both sides of the east/west road.
+  for (let x = -96; x <= 96; x += 16) {
+    treePositions.push([x, -17], [x, 17]);
+  }
+
+  for (const [x, z] of treePositions) {
+    // A tree is rejected if its canopy could overlap either road, including the junction.
+    if (Math.abs(x) <= roadHalfWidth + treeClearance ||
+        Math.abs(z) <= roadHalfWidth + treeClearance) continue;
+
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 2, 7), trunkMat);
+    trunk.position.set(x, 1, z);
+    trunk.castShadow = true;
+    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 1), treeMat);
+    crown.position.set(x, 3, z);
+    crown.castShadow = true;
+    scene.add(trunk, crown);
   }
 }
