@@ -172,18 +172,38 @@ export function createWorld(scene) {
     return (seed - 1) / 2147483646;
   };
 
+  // District lookup shared by buildings, parks and trees.
+  function getDistrict(x, z) {
+    if (Math.abs(x) < 1050 && Math.abs(z) < 900) return "downtown";
+    if (x < -1450 && z > 250) return "ironworks";
+    if (x > 1350 && z > 250) return "bayview";
+    if (x < -900 && z < -900) return "willow";
+    if (x > 900 && z < -700) return "eastwood";
+    if (z > 1900 && x > -900 && x < 1700) return "airport";
+    if (x > 2300 && z < -900) return "ridgeway";
+    return "suburbs";
+  }
+
+  // Every city block (the square between four road centrelines) is either a
+  // building lot or a park. Hashing the block index keeps this deterministic
+  // and independent of the random sequence used for buildings.
+  const NO_PARK = ["downtown", "airport", "ironworks"];
+  function isParkBlock(bx, bz) {
+    const cx = (bx + 0.5) * ROAD_SPACING;
+    const cz = (bz + 0.5) * ROAD_SPACING;
+    if (Math.abs(cx) > HALF_W || Math.abs(cz) > HALF_D) return false;
+    if (NO_PARK.includes(getDistrict(cx, cz))) return false;
+    const h = Math.sin(bx * 127.1 + bz * 311.7) * 43758.5453;
+    return h - Math.floor(h) < 0.1;
+  }
+  const blockOf = value => Math.floor(value / ROAD_SPACING);
+  const placedBuildings = [];
+
   for (let x = -HALF_W + 90; x < HALF_W - 70; x += 95) {
     for (let z = -HALF_D + 90; z < HALF_D - 70; z += 95) {
       // District zoning: each part of Greyford gets its own building scale,
       // density and architectural character.
-      let district = "suburbs";
-      if (Math.abs(x) < 1050 && Math.abs(z) < 900) district = "downtown";
-      else if (x < -1450 && z > 250) district = "ironworks";
-      else if (x > 1350 && z > 250) district = "bayview";
-      else if (x < -900 && z < -900) district = "willow";
-      else if (x > 900 && z < -700) district = "eastwood";
-      else if (z > 1900 && x > -900 && x < 1700) district = "airport";
-      else if (x > 2300 && z < -900) district = "ridgeway";
+      const district = getDistrict(x, z);
 
       const skipChance = district === "downtown" ? 0.035 :
                          district === "ironworks" ? 0.055 :
@@ -225,6 +245,18 @@ export function createWorld(scene) {
       if (distanceToRoad(buildingX) <= halfWidth + roadMargin ||
           distanceToRoad(buildingZ) <= halfDepth + roadMargin) continue;
 
+      // Parks stay free of buildings.
+      if (isParkBlock(blockOf(buildingX), blockOf(buildingZ))) continue;
+
+      // Reject footprints that overlap an already placed building (4 m gap).
+      const gap = 4;
+      let overlaps = false;
+      for (const b of placedBuildings) {
+        if (Math.abs(buildingX - b.x) < halfWidth + b.hw + gap &&
+            Math.abs(buildingZ - b.z) < halfDepth + b.hd + gap) { overlaps = true; break; }
+      }
+      if (overlaps) continue;
+
       const palette = district === "downtown" ? [0, 1, 5, 6] :
                       district === "ironworks" ? [1, 3, 7] :
                       district === "bayview" ? [0, 2, 4, 6] :
@@ -234,6 +266,7 @@ export function createWorld(scene) {
       const batch = palette[Math.floor(rand() * palette.length)];
       const index = counts[batch]++;
       if (index >= buildingBatches[batch].count) continue;
+      placedBuildings.push({ x: buildingX, z: buildingZ, hw: halfWidth, hd: halfDepth });
       dummy.position.set(buildingX, h / 2, buildingZ);
       dummy.rotation.set(0, buildingRotation, 0);
       dummy.scale.set(w, h, d);
@@ -247,41 +280,123 @@ export function createWorld(scene) {
     batch.computeBoundingSphere();
   });
 
-  // Green spaces and roadside trees, kept clear of the street grid.
-  const trunkGeometry = new THREE.CylinderGeometry(0.7, 0.9, 6, 7);
-  const crownGeometry = new THREE.IcosahedronGeometry(4.5, 1);
-  const trunks = new THREE.InstancedMesh(
-    trunkGeometry, new THREE.MeshStandardMaterial({ color: 0x594534 }), 1800
-  );
-  const crowns = new THREE.InstancedMesh(
-    crownGeometry, new THREE.MeshStandardMaterial({ color: 0x365b3c }), 1800
-  );
-  let treeCount = 0;
+  // Parks: lighter grass lawns on the park blocks.
+  const parkMat = new THREE.MeshStandardMaterial({ color: 0x7d9a5e, roughness: 1 });
+  const parkBlocks = [];
+  for (let bx = -Math.ceil(HALF_W / ROAD_SPACING); bx < Math.ceil(HALF_W / ROAD_SPACING); bx++) {
+    for (let bz = -Math.ceil(HALF_D / ROAD_SPACING); bz < Math.ceil(HALF_D / ROAD_SPACING); bz++) {
+      if (!isParkBlock(bx, bz)) continue;
+      parkBlocks.push([bx, bz]);
+      const lawn = new THREE.Mesh(
+        new THREE.PlaneGeometry(ROAD_SPACING - ROAD_WIDTH - 6, ROAD_SPACING - ROAD_WIDTH - 6),
+        parkMat
+      );
+      lawn.rotation.x = -Math.PI / 2;
+      lawn.position.set((bx + 0.5) * ROAD_SPACING, 0.01, (bz + 0.5) * ROAD_SPACING);
+      lawn.receiveShadow = true;
+      scene.add(lawn);
+    }
+  }
+
+  // Collect tree positions first, then build exactly-sized instanced meshes.
+  const treeSpots = [];
+  const treeClearance = ROAD_WIDTH / 2 + 10;
+  const clearOfRoads = (tx, tz) =>
+    distanceToRoad(tx) >= treeClearance && distanceToRoad(tz) >= treeClearance;
+
+  // Roads sit on multiples of ROAD_SPACING (not offset by the map half-size),
+  // so trees are measured from the real centrelines.
   for (let x = -HALF_W + 55; x < HALF_W - 55; x += 110) {
     for (let z = -HALF_D + 55; z < HALF_D - 55; z += 110) {
       const treeX = x + (rand() - 0.5) * 24;
       const treeZ = z + (rand() - 0.5) * 24;
-      // Roads sit on multiples of ROAD_SPACING (not offset by the map half-size),
-      // so measure from the real centrelines. Crown radius is about 6 m at max scale.
-      const clearance = ROAD_WIDTH / 2 + 10;
-      if (distanceToRoad(treeX) < clearance || distanceToRoad(treeZ) < clearance ||
-          rand() > 0.23 || treeCount >= 1800) continue;
-      dummy.position.set(treeX, 3, treeZ);
-      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-      dummy.scale.setScalar(0.75 + rand() * 0.6);
-      dummy.updateMatrix();
-      trunks.setMatrixAt(treeCount, dummy.matrix);
-      dummy.position.y = 8;
-      dummy.updateMatrix();
-      crowns.setMatrixAt(treeCount, dummy.matrix);
-      treeCount++;
+      if (!clearOfRoads(treeX, treeZ) || rand() > 0.23) continue;
+      // Skip trees that land inside a building lot.
+      if (placedBuildings.some(b =>
+        Math.abs(treeX - b.x) < b.hw + 6 && Math.abs(treeZ - b.z) < b.hd + 6)) continue;
+      treeSpots.push([treeX, treeZ, 0.75 + rand() * 0.6]);
     }
   }
-  trunks.count = treeCount;
-  crowns.count = treeCount;
+  // Dense tree clusters inside park blocks.
+  for (const [bx, bz] of parkBlocks) {
+    const cx = (bx + 0.5) * ROAD_SPACING;
+    const cz = (bz + 0.5) * ROAD_SPACING;
+    const half = (ROAD_SPACING - ROAD_WIDTH - 40) / 2;
+    for (let i = 0; i < 70; i++) {
+      treeSpots.push([cx + (rand() * 2 - 1) * half, cz + (rand() * 2 - 1) * half, 0.8 + rand() * 0.7]);
+    }
+  }
+
+  const trunks = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.7, 0.9, 6, 7),
+    new THREE.MeshStandardMaterial({ color: 0x594534 }), Math.max(1, treeSpots.length)
+  );
+  const crowns = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(4.5, 1),
+    new THREE.MeshStandardMaterial({ color: 0x365b3c }), Math.max(1, treeSpots.length)
+  );
+  treeSpots.forEach(([tx, tz, scale], i) => {
+    dummy.position.set(tx, 3 * scale, tz);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.scale.setScalar(scale);
+    dummy.updateMatrix();
+    trunks.setMatrixAt(i, dummy.matrix);
+    dummy.position.y = 8 * scale;
+    dummy.updateMatrix();
+    crowns.setMatrixAt(i, dummy.matrix);
+  });
+  trunks.count = treeSpots.length;
+  crowns.count = treeSpots.length;
   trunks.castShadow = true;
   crowns.castShadow = true;
   trunks.instanceMatrix.needsUpdate = true;
   crowns.instanceMatrix.needsUpdate = true;
   scene.add(trunks, crowns);
+
+  // Los Angeles touch: palm-lined boulevards. Every third street in each
+  // direction gets a row of palms on both sides, skipping intersections.
+  const palmSpots = [];
+  const palmSide = ROAD_WIDTH / 2 + 4;
+  const palmSpacing = 36;
+  for (let line = -Math.floor(HALF_W / ROAD_SPACING); line <= Math.floor(HALF_W / ROAD_SPACING); line++) {
+    if (((line % 3) + 3) % 3 !== 0) continue;
+    const x = line * ROAD_SPACING;
+    for (let z = -HALF_D + 24; z < HALF_D - 24; z += palmSpacing) {
+      if (distanceToRoad(z) < 24) continue;
+      palmSpots.push([x - palmSide, z], [x + palmSide, z]);
+    }
+  }
+  for (let line = -Math.floor(HALF_D / ROAD_SPACING); line <= Math.floor(HALF_D / ROAD_SPACING); line++) {
+    if (((line % 3) + 3) % 3 !== 0) continue;
+    const z = line * ROAD_SPACING;
+    for (let x = -HALF_W + 24; x < HALF_W - 24; x += palmSpacing) {
+      if (distanceToRoad(x) < 24) continue;
+      palmSpots.push([x, z - palmSide], [x, z + palmSide]);
+    }
+  }
+  const palmTrunks = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.35, 0.55, 13, 6),
+    new THREE.MeshStandardMaterial({ color: 0x8a7258 }), Math.max(1, palmSpots.length)
+  );
+  const palmCrowns = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(3.4, 0),
+    new THREE.MeshStandardMaterial({ color: 0x5b8a3a }), Math.max(1, palmSpots.length)
+  );
+  palmSpots.forEach(([px, pz], i) => {
+    const scale = 0.85 + rand() * 0.45;
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.scale.set(scale, scale, scale);
+    dummy.position.set(px, 6.5 * scale, pz);
+    dummy.updateMatrix();
+    palmTrunks.setMatrixAt(i, dummy.matrix);
+    dummy.scale.set(scale * 1.7, scale * 0.55, scale * 1.7);
+    dummy.position.set(px, 13.2 * scale, pz);
+    dummy.updateMatrix();
+    palmCrowns.setMatrixAt(i, dummy.matrix);
+  });
+  palmTrunks.count = palmSpots.length;
+  palmCrowns.count = palmSpots.length;
+  palmTrunks.instanceMatrix.needsUpdate = true;
+  palmCrowns.instanceMatrix.needsUpdate = true;
+  scene.add(palmTrunks, palmCrowns);
 }
