@@ -162,6 +162,8 @@ export function createWorld(scene) {
     scene.add(mesh);
     return mesh;
   });
+  const distanceToRoad = value =>
+    Math.abs(value - Math.round(value / ROAD_SPACING) * ROAD_SPACING);
   const counts = buildingBatches.map(() => 0);
   const dummy = new THREE.Object3D();
   let seed = 73421;
@@ -216,8 +218,6 @@ export function createWorld(scene) {
       // Reject any footprint that touches a road, including its safety shoulder.
       // Measure from the nearest road centreline rather than relying on modulo,
       // and account for the building's actual 90-degree rotation.
-      const distanceToRoad = value =>
-        Math.abs(value - Math.round(value / ROAD_SPACING) * ROAD_SPACING);
       const rotated = Math.round(buildingRotation / (Math.PI / 2)) % 2 !== 0;
       const halfWidth = (rotated ? d : w) / 2;
       const halfDepth = (rotated ? w : d) / 2;
@@ -259,12 +259,14 @@ export function createWorld(scene) {
   let treeCount = 0;
   for (let x = -HALF_W + 55; x < HALF_W - 55; x += 110) {
     for (let z = -HALF_D + 55; z < HALF_D - 55; z += 110) {
-      const dx = Math.min(Math.abs((x + HALF_W) % ROAD_SPACING),
-                           ROAD_SPACING - Math.abs((x + HALF_W) % ROAD_SPACING));
-      const dz = Math.min(Math.abs((z + HALF_D) % ROAD_SPACING),
-                           ROAD_SPACING - Math.abs((z + HALF_D) % ROAD_SPACING));
-      if (dx < 30 || dz < 30 || rand() > 0.23 || treeCount >= 1800) continue;
-      dummy.position.set(x + (rand() - 0.5) * 24, 3, z + (rand() - 0.5) * 24);
+      const treeX = x + (rand() - 0.5) * 24;
+      const treeZ = z + (rand() - 0.5) * 24;
+      // Roads sit on multiples of ROAD_SPACING (not offset by the map half-size),
+      // so measure from the real centrelines. Crown radius is about 6 m at max scale.
+      const clearance = ROAD_WIDTH / 2 + 10;
+      if (distanceToRoad(treeX) < clearance || distanceToRoad(treeZ) < clearance ||
+          rand() > 0.23 || treeCount >= 1800) continue;
+      dummy.position.set(treeX, 3, treeZ);
       dummy.rotation.set(0, rand() * Math.PI * 2, 0);
       dummy.scale.setScalar(0.75 + rand() * 0.6);
       dummy.updateMatrix();
