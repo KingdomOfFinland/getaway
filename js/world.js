@@ -43,8 +43,8 @@ export function createWorld(scene) {
   for (let x = -96; x <= 96; x += 24) {
     for (let z = -96; z <= 96; z += 24) {
       if (Math.abs(x) < 18 || Math.abs(z) < 18) continue;
-      const w = 9 + ((Math.abs(x * 3 + z) % 5));
-      const d = 9 + ((Math.abs(z * 2 - x) % 5));
+      const w = 9 + (Math.abs(x * 3 + z) % 5);
+      const d = 9 + (Math.abs(z * 2 - x) % 5);
       const h = 7 + (Math.abs(x * 7 + z * 3) % 19);
       const building = new THREE.Mesh(
         new THREE.BoxGeometry(w, h, d),
@@ -57,14 +57,17 @@ export function createWorld(scene) {
     }
   }
 
+  // Trees belong on the verge, never inside either road or the junction.
   const treeMat = new THREE.MeshStandardMaterial({ color: 0x365b3c });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x594534 });
   for (let i = -90; i <= 90; i += 15) {
+    if (Math.abs(i) < 14) continue;
     for (const side of [-1, 1]) {
       const x = side * 16;
       const z = i;
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 2, 7), trunkMat);
       trunk.position.set(x, 1, z);
+      trunk.castShadow = true;
       const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 1), treeMat);
       crown.position.set(x, 3, z);
       crown.castShadow = true;
