@@ -172,11 +172,6 @@ export function createWorld(scene) {
 
   for (let x = -HALF_W + 90; x < HALF_W - 70; x += 95) {
     for (let z = -HALF_D + 90; z < HALF_D - 70; z += 95) {
-      // Leave space around every street, including the junctions.
-      const roadX = Math.abs((x + HALF_W) % ROAD_SPACING);
-      const roadZ = Math.abs((z + HALF_D) % ROAD_SPACING);
-      if (Math.min(roadX, ROAD_SPACING - roadX) < 34 ||
-          Math.min(roadZ, ROAD_SPACING - roadZ) < 34) continue;
       // District zoning: each part of Greyford gets its own building scale,
       // density and architectural character.
       let district = "suburbs";
@@ -212,6 +207,18 @@ export function createWorld(scene) {
         w = 30 + rand() * 38; d = 32 + rand() * 40; h = 9 + rand() * 34;
       }
 
+      // Test the actual randomized building footprint against the road grid.
+      // The old centre-only check missed large warehouses and airport buildings.
+      const buildingX = x + (rand() - 0.5) * 22;
+      const buildingZ = z + (rand() - 0.5) * 22;
+      const roadDistance = value => {
+        const remainder = ((value % ROAD_SPACING) + ROAD_SPACING) % ROAD_SPACING;
+        return Math.min(remainder, ROAD_SPACING - remainder);
+      };
+      const roadClearance = Math.max(w, d) / 2 + ROAD_WIDTH / 2 + 12;
+      if (roadDistance(buildingX) < roadClearance ||
+          roadDistance(buildingZ) < roadClearance) continue;
+
       const palette = district === "downtown" ? [0, 1, 5, 6] :
                       district === "ironworks" ? [1, 3, 7] :
                       district === "bayview" ? [0, 2, 4, 6] :
@@ -221,7 +228,7 @@ export function createWorld(scene) {
       const batch = palette[Math.floor(rand() * palette.length)];
       const index = counts[batch]++;
       if (index >= buildingBatches[batch].count) continue;
-      dummy.position.set(x + (rand() - 0.5) * 22, h / 2, z + (rand() - 0.5) * 22);
+      dummy.position.set(buildingX, h / 2, buildingZ);
       dummy.rotation.set(0, Math.floor(rand() * 4) * Math.PI / 2, 0);
       dummy.scale.set(w, h, d);
       dummy.updateMatrix();
