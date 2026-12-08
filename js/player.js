@@ -1,32 +1,13 @@
 import * as THREE from "three";
+import { createCar } from "./vehicles.js";
 
 export function createPlayer(scene) {
-  const car = new THREE.Group();
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(2.05, 0.62, 4.1),
-    new THREE.MeshStandardMaterial({ color: 0x416b91, metalness: 0.2, roughness: 0.55 })
-  );
-  body.position.y = 0.75;
-  body.castShadow = true;
-  car.add(body);
-  const cabin = new THREE.Mesh(
-    new THREE.BoxGeometry(1.62, 0.68, 2),
-    new THREE.MeshStandardMaterial({ color: 0x263b49, metalness: 0.2, roughness: 0.25 })
-  );
-  cabin.position.set(0, 1.36, -0.15);
-  car.add(cabin);
-  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x171b1e });
-  const wheels = [];
-  for (const x of [-1.04, 1.04]) for (const z of [-1.35, 1.35]) {
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.24, 12), wheelMat);
-    wheel.rotation.z = Math.PI / 2;
-    wheel.position.set(x, 0.42, z);
-    car.add(wheel);
-    wheels.push(wheel);
-  }
+  const car = createCar(0x416b91);
   car.position.set(0, 0, 12);
   car.rotation.y = Math.PI;
   scene.add(car);
+
+  const wheels = car.userData.wheels;
 
   return {
     mesh: car,
