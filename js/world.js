@@ -1,0 +1,74 @@
+import * as THREE from "three";
+
+export function createWorld(scene) {
+  scene.background = new THREE.Color(0x9db5c2);
+  scene.fog = new THREE.Fog(0x9db5c2, 75, 230);
+
+  const hemi = new THREE.HemisphereLight(0xdcecff, 0x52604c, 2.0);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffedcf, 2.2);
+  sun.position.set(-35, 65, 25);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  scene.add(sun);
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(260, 260),
+    new THREE.MeshStandardMaterial({ color: 0x66765c, roughness: 1 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.08;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x343b40, roughness: 1 });
+  const lineMat = new THREE.MeshStandardMaterial({ color: 0xd8d0ad });
+  const roadA = new THREE.Mesh(new THREE.BoxGeometry(22, 0.08, 240), roadMat);
+  const roadB = new THREE.Mesh(new THREE.BoxGeometry(240, 0.08, 22), roadMat);
+  roadA.position.y = 0;
+  roadB.position.y = 0;
+  scene.add(roadA, roadB);
+
+  for (let i = -110; i <= 110; i += 12) {
+    const dashA = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.035, 5), lineMat);
+    dashA.position.set(0, 0.06, i);
+    scene.add(dashA);
+    const dashB = new THREE.Mesh(new THREE.BoxGeometry(5, 0.035, 0.22), lineMat);
+    dashB.position.set(i, 0.06, 0);
+    scene.add(dashB);
+  }
+
+  const buildingMats = [0x9b8e7c, 0x777f82, 0xb5a58b, 0x65777b, 0x9a7770]
+    .map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
+  for (let x = -96; x <= 96; x += 24) {
+    for (let z = -96; z <= 96; z += 24) {
+      if (Math.abs(x) < 18 || Math.abs(z) < 18) continue;
+      const w = 9 + ((Math.abs(x * 3 + z) % 5));
+      const d = 9 + ((Math.abs(z * 2 - x) % 5));
+      const h = 7 + (Math.abs(x * 7 + z * 3) % 19);
+      const building = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        buildingMats[Math.abs(x + z) % buildingMats.length]
+      );
+      building.position.set(x, h / 2, z);
+      building.castShadow = true;
+      building.receiveShadow = true;
+      scene.add(building);
+    }
+  }
+
+  const treeMat = new THREE.MeshStandardMaterial({ color: 0x365b3c });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x594534 });
+  for (let i = -90; i <= 90; i += 15) {
+    for (const side of [-1, 1]) {
+      const x = side * 16;
+      const z = i;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 2, 7), trunkMat);
+      trunk.position.set(x, 1, z);
+      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 1), treeMat);
+      crown.position.set(x, 3, z);
+      crown.castShadow = true;
+      scene.add(trunk, crown);
+    }
+  }
+}
