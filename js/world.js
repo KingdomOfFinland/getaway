@@ -211,13 +211,19 @@ export function createWorld(scene) {
       // The old centre-only check missed large warehouses and airport buildings.
       const buildingX = x + (rand() - 0.5) * 22;
       const buildingZ = z + (rand() - 0.5) * 22;
-      const roadDistance = value => {
-        const remainder = ((value % ROAD_SPACING) + ROAD_SPACING) % ROAD_SPACING;
-        return Math.min(remainder, ROAD_SPACING - remainder);
-      };
-      const roadClearance = Math.max(w, d) / 2 + ROAD_WIDTH / 2 + 12;
-      if (roadDistance(buildingX) < roadClearance ||
-          roadDistance(buildingZ) < roadClearance) continue;
+      const buildingRotation = Math.floor(rand() * 4) * Math.PI / 2;
+
+      // Reject any footprint that touches a road, including its safety shoulder.
+      // Measure from the nearest road centreline rather than relying on modulo,
+      // and account for the building's actual 90-degree rotation.
+      const distanceToRoad = value =>
+        Math.abs(value - Math.round(value / ROAD_SPACING) * ROAD_SPACING);
+      const rotated = Math.round(buildingRotation / (Math.PI / 2)) % 2 !== 0;
+      const halfWidth = (rotated ? d : w) / 2;
+      const halfDepth = (rotated ? w : d) / 2;
+      const roadMargin = ROAD_WIDTH / 2 + 14;
+      if (distanceToRoad(buildingX) <= halfWidth + roadMargin ||
+          distanceToRoad(buildingZ) <= halfDepth + roadMargin) continue;
 
       const palette = district === "downtown" ? [0, 1, 5, 6] :
                       district === "ironworks" ? [1, 3, 7] :
@@ -229,7 +235,7 @@ export function createWorld(scene) {
       const index = counts[batch]++;
       if (index >= buildingBatches[batch].count) continue;
       dummy.position.set(buildingX, h / 2, buildingZ);
-      dummy.rotation.set(0, Math.floor(rand() * 4) * Math.PI / 2, 0);
+      dummy.rotation.set(0, buildingRotation, 0);
       dummy.scale.set(w, h, d);
       dummy.updateMatrix();
       buildingBatches[batch].setMatrixAt(index, dummy.matrix);
