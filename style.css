@@ -1,0 +1,61 @@
+:root {
+  color-scheme: dark;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  background: #101820;
+  color: #f3f5f7;
+}
+* { box-sizing: border-box; }
+html, body, #game { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+#world { display: block; width: 100%; height: 100%; outline: none; }
+.topbar {
+  position: absolute; inset: 0 0 auto; display: flex; align-items: center;
+  justify-content: space-between; padding: 18px 26px;
+  background: linear-gradient(180deg, #081018d9, transparent);
+  pointer-events: none;
+}
+.brand { font-size: 23px; font-weight: 950; letter-spacing: 3px; }
+.brand span { color: #ffb84d; }
+.stats { display: flex; gap: clamp(16px, 4vw, 48px); }
+.stats div { display: grid; gap: 4px; text-align: right; }
+.stats small, .mission-card small { color: #aeb9c4; font-size: 10px; letter-spacing: 1.8px; }
+.stats strong { font-size: 14px; letter-spacing: .5px; }
+.mission-card {
+  position: absolute; top: 105px; left: 26px; width: min(310px, calc(100vw - 52px));
+  padding: 16px 18px; border-left: 3px solid #ffb84d;
+  background: #101820d9; backdrop-filter: blur(8px);
+}
+.mission-card h1 { margin: 7px 0; font-size: 17px; letter-spacing: 1px; }
+.mission-card p { margin: 0; color: #c3ccd4; font-size: 12px; line-height: 1.5; }
+.speed {
+  position: absolute; right: 28px; bottom: 86px; display: flex; align-items: baseline; gap: 8px;
+  text-shadow: 0 2px 8px #000;
+}
+.speed strong { font-size: 48px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.speed span { color: #c1cbd4; font-size: 11px; letter-spacing: 1.5px; }
+.help {
+  position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%);
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 15px;
+  color: #d3dbe2; font-size: 10px; letter-spacing: 1px; white-space: nowrap;
+}
+kbd {
+  display: inline-block; min-width: 20px; margin-right: 3px; padding: 4px 5px;
+  border: 1px solid #73808b; border-radius: 4px; background: #17232d;
+  color: white; text-align: center; font: inherit;
+}
+#toast {
+  position: absolute; left: 50%; bottom: 62px; transform: translateX(-50%);
+  padding: 8px 14px; border-radius: 4px; background: #101820d9;
+  color: #e7edf2; font-size: 12px; opacity: 0; transition: opacity .25s;
+  pointer-events: none;
+}
+#toast.visible { opacity: 1; }
+@media (max-width: 600px) {
+  .topbar { padding: 14px; align-items: flex-start; }
+  .brand { font-size: 18px; }
+  .stats { gap: 12px; }
+  .stats strong { font-size: 11px; }
+  .stats small { font-size: 8px; }
+  .mission-card { top: 82px; left: 14px; padding: 12px; }
+  .help { width: 95%; gap: 8px; bottom: 12px; font-size: 9px; }
+  .speed { right: 18px; bottom: 82px; }
+}
