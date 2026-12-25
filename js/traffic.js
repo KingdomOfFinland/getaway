@@ -18,9 +18,9 @@ const MAX_IZ = Math.floor(HALF_D / ROAD_SPACING);
 const CYCLE = 30;                          // seconds: 11 green, 2 yellow, 2 all-red, then the other axis
 const GREEN = 0, YELLOW = 1, RED = 2;
 
-const TARGET_CARS = 90;
+const TARGET_CARS = 130;
 const SPAWN_MIN = 240;
-const SPAWN_MAX = 680;
+const SPAWN_MAX = 780;
 const DESPAWN_RADIUS = 780;
 const ACCEL = 3.2;
 const BRAKE = 9;
@@ -163,7 +163,7 @@ export function createTraffic(scene, player) {
     const cruise = 11 + Math.random() * 5;
     cars.push({
       axis, line, sign, s, speed: cruise * 0.8, cruise,
-      color: new THREE.Color(PAINT[Math.floor(Math.random() * PAINT.length)]),
+      color: new THREE.Color(PAINT[Math.floor(Math.random() * PAINT.length)]),\n      scale: 0.86 + Math.random() * 0.32,
       planKey: null, plan: "S", turning: null, braking: false,
       x: tmp.x, z: tmp.z, ry: 0, hitCooldown: 0
     });
