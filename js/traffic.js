@@ -18,9 +18,9 @@ const MAX_IZ = Math.floor(HALF_D / ROAD_SPACING);
 const CYCLE = 30;                          // seconds: 11 green, 2 yellow, 2 all-red, then the other axis
 const GREEN = 0, YELLOW = 1, RED = 2;
 
-const TARGET_CARS = 90;
+const TARGET_CARS = 130;
 const SPAWN_MIN = 240;
-const SPAWN_MAX = 680;
+const SPAWN_MAX = 780;
 const DESPAWN_RADIUS = 780;
 const ACCEL = 3.2;
 const BRAKE = 9;
@@ -164,6 +164,7 @@ export function createTraffic(scene, player) {
     cars.push({
       axis, line, sign, s, speed: cruise * 0.8, cruise,
       color: new THREE.Color(PAINT[Math.floor(Math.random() * PAINT.length)]),
+      scale: 0.86 + Math.random() * 0.32,
       planKey: null, plan: "S", turning: null, braking: false,
       x: tmp.x, z: tmp.z, ry: 0, hitCooldown: 0
     });
@@ -358,9 +359,9 @@ export function createTraffic(scene, player) {
   function writeCar(i, car) {
     const s = Math.sin(car.ry), c = Math.cos(car.ry);
     const put = (mesh, idx, lx, y, lz) => {
-      dummy.position.set(car.x + c * lx + s * lz, y, car.z - s * lx + c * lz);
+      dummy.position.set(car.x + (c * lx + s * lz) * car.scale, y * car.scale, car.z + (-s * lx + c * lz) * car.scale);
       dummy.rotation.set(0, car.ry, 0);
-      dummy.scale.set(1, 1, 1);
+      dummy.scale.setScalar(car.scale);
       dummy.updateMatrix();
       mesh.setMatrixAt(idx, dummy.matrix);
     };

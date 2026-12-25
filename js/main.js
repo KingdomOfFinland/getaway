@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { createWorld } from "./world.js?v=greyford-la-lots-2";
-import { createPlayer } from "./player.js?v=world-48km2-2";
+import { createWorld } from "./world.js?v=city-expansion-1";
+import { createPlayer } from "./player.js?v=speed-241kph-1";
 import { createPolice } from "./police.js";
-import { createTraffic } from "./traffic.js?v=traffic-1";
+import { createTraffic } from "./traffic.js?v=traffic-130-1";
 import { loadCareer, saveCareer } from "./economy.js";
 import { firstMission } from "./missions.js";
 
