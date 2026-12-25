@@ -207,8 +207,8 @@ export function createWorld(scene) {
   const LOT_AREA = ROAD_SPACING - ROAD_WIDTH - SETBACK * 2;
   const LOT_SIZE = { downtown: 80, ironworks: 110, bayview: 85, airport: 130,
                      willow: 75, eastwood: 80, ridgeway: 75, suburbs: 85 };
-  const SKIP_CHANCE = { downtown: 0.02, ironworks: 0.04, bayview: 0.06, willow: 0.15,
-                        eastwood: 0.05, airport: 0.4, ridgeway: 0.12, suburbs: 0.07 };
+  const SKIP_CHANCE = { downtown: 0.01, ironworks: 0.02, bayview: 0.035, willow: 0.10,
+                        eastwood: 0.035, airport: 0.32, ridgeway: 0.08, suburbs: 0.045 };
   const PALETTES = {
     downtown: [0, 1, 5, 6], ironworks: [1, 3, 7], bayview: [0, 2, 4, 6],
     airport: [1, 3, 6], willow: [0, 2, 6], ridgeway: [0, 2, 4], eastwood: [0, 1, 2, 3, 4, 6],
