@@ -23,7 +23,7 @@ export function createPlayer(scene) {
       this.speed += accelerating * 17 * dt;
       this.speed -= braking * 23 * dt;
       if (!accelerating && !braking) this.speed *= Math.pow(0.985, dt * 60);
-      this.speed = THREE.MathUtils.clamp(this.speed, -9, 34);
+      this.speed = THREE.MathUtils.clamp(this.speed, -12, 67);
       if (handbrake) this.speed *= Math.pow(0.94, dt * 60);
       const steer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
       const steerStrength = THREE.MathUtils.clamp(Math.abs(this.speed) / 8, 0, 1);
