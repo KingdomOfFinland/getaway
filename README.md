@@ -16,9 +16,10 @@ for local testing, serve this folder with any static web server. because the gam
 
 ## current prototype
 
-- low-poly 3D neighbourhood
-- basic player car and driving
-- follow camera
+- low-poly 3D city with denser buildings, parks, and trees
+- player car with a 241 km/h (150 mph) speed ceiling
+- 130-car ambient traffic simulation with varied vehicle sizes and paint colours
+- traffic lights, intersections, and a follow camera
 - simple heat meter and visual police presence
 - local career save in browser storage
 
