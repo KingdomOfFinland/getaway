@@ -25,6 +25,12 @@ const DESPAWN_RADIUS = 780;
 const ACCEL = 3.2;
 const BRAKE = 9;
 const CAR_LENGTH = 4.6;
+const VEHICLE_STYLES = [
+  { name: "sedan", width: 1.00, length: 1.00, height: 1.00, cabin: 1.00 },
+  { name: "hatchback", width: 0.96, length: 0.88, height: 1.02, cabin: 0.96 },
+  { name: "suv", width: 1.08, length: 1.04, height: 1.22, cabin: 1.08 },
+  { name: "van", width: 1.10, length: 1.16, height: 1.16, cabin: 1.18 }
+];
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -161,8 +167,9 @@ export function createTraffic(scene, player) {
       if (!o.turning && o.axis === axis && o.line === line && o.sign === sign && Math.abs(o.s - s) < 20) return false;
     }
     const cruise = 11 + Math.random() * 5;
+    const style = VEHICLE_STYLES[Math.floor(Math.random() * VEHICLE_STYLES.length)];
     cars.push({
-      axis, line, sign, s, speed: cruise * 0.8, cruise,
+      axis, line, sign, s, speed: cruise * 0.8, cruise, style,
       color: new THREE.Color(PAINT[Math.floor(Math.random() * PAINT.length)]),
       scale: 0.86 + Math.random() * 0.32,
       planKey: null, plan: "S", turning: null, braking: false,
@@ -358,24 +365,30 @@ export function createTraffic(scene, player) {
 
   function writeCar(i, car) {
     const s = Math.sin(car.ry), c = Math.cos(car.ry);
-    const put = (mesh, idx, lx, y, lz) => {
-      dummy.position.set(car.x + (c * lx + s * lz) * car.scale, y * car.scale, car.z + (-s * lx + c * lz) * car.scale);
+    const style = car.style;
+    const put = (mesh, idx, lx, y, lz, sx = 1, sy = 1, sz = 1) => {
+      dummy.position.set(car.x + (c * lx * style.width + s * lz * style.length) * car.scale, y * style.height * car.scale, car.z + (-s * lx * style.width + c * lz * style.length) * car.scale);
       dummy.rotation.set(0, car.ry, 0);
-      dummy.scale.setScalar(car.scale);
+      dummy.scale.set(style.width * car.scale * sx, style.height * car.scale * sy, style.length * car.scale * sz);
       dummy.updateMatrix();
       mesh.setMatrixAt(idx, dummy.matrix);
     };
     put(bodies, i, 0, 0.72, 0);
     bodies.setColorAt(i, car.color);
-    put(cabins, i, 0, 1.35, -0.25);
-    put(wheels, i * 4, -1.0, 0.38, 1.4);
-    put(wheels, i * 4 + 1, 1.0, 0.38, 1.4);
-    put(wheels, i * 4 + 2, -1.0, 0.38, -1.4);
-    put(wheels, i * 4 + 3, 1.0, 0.38, -1.4);
-    put(lights, i * 4, -0.65, 0.85, 2.2);
-    put(lights, i * 4 + 1, 0.65, 0.85, 2.2);
-    put(lights, i * 4 + 2, -0.65, 0.85, -2.2);
-    put(lights, i * 4 + 3, 0.65, 0.85, -2.2);
+    put(cabins, i, 0, 1.35 * style.cabin, -0.25, 0.85, 1, 0.85);
+    const axleZ = 1.4 * style.length;
+    const wheelX = 1.0 * style.width;
+    for (let w = 0; w < 4; w++) {
+      const wx = (w % 2 === 0 ? -1 : 1) * wheelX;
+      const wz = w < 2 ? axleZ : -axleZ;
+      put(wheels, i * 4 + w, wx, 0.38, wz);
+    }
+    const frontZ = 2.2 * style.length;
+    const rearZ = -2.2 * style.length;
+    put(lights, i * 4, -0.65, 0.85, frontZ);
+    put(lights, i * 4 + 1, 0.65, 0.85, frontZ);
+    put(lights, i * 4 + 2, -0.65, 0.85, rearZ);
+    put(lights, i * 4 + 3, 0.65, 0.85, rearZ);
     lights.setColorAt(i * 4, HEAD_COLOR);
     lights.setColorAt(i * 4 + 1, HEAD_COLOR);
     const tail = car.braking ? TAIL_ON : TAIL_OFF;
